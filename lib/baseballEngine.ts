@@ -1,4 +1,3 @@
-
 export type PAResult = 'SO' | 'BB' | 'OUT' | '1B' | '2B' | '3B' | 'HR';
 
 export interface Batter {
@@ -52,12 +51,10 @@ export function effectivePitching(
   battersFaced: number
 ): number {
   const limit = 18 + p.stat_stamina * 0.18;
-
   const fatigue = Math.min(
     1,
     Math.max(0, (battersFaced - limit) / 10)
   );
-
   return p.stat_pitching - 30 * fatigue;
 }
 
@@ -79,20 +76,17 @@ export function calcProbs(
   const b1 = 0.160 * Math.exp(0.60 * zc + 0.15 * zs - 0.25 * zp);
 
   let probs = { SO: so, BB: bb, HR: hr, '3B': b3, '2B': b2, '1B': b1 };
-
   const sum = Object.values(probs).reduce((a, c) => a + c, 0);
   const MAX = 0.92;
 
   if (sum > MAX) {
     const k = MAX / sum;
-
     probs = Object.fromEntries(
       Object.entries(probs).map(([key, v]) => [key, v * k])
     ) as typeof probs;
   }
 
   const out = 1 - Object.values(probs).reduce((a, c) => a + c, 0);
-
   return { ...probs, OUT: out };
 }
 
@@ -103,7 +97,6 @@ export function rollPA(
   rng: () => number = Math.random
 ): PAResult {
   const probs = calcProbs(b, p, battersFaced);
-
   let r = rng();
 
   for (const key of [
@@ -111,7 +104,6 @@ export function rollPA(
   ] as PAResult[]) {
     if ((r -= probs[key]) < 0) return key;
   }
-
   return 'OUT';
 }
 
@@ -138,21 +130,18 @@ export function simulateGame(
   for (const team of [home, away]) {
     for (const player of team.lineup) {
       stats[player.id] ??= emptyStats();
+      stats[player.id].games = 1;
     }
-
     stats[team.pitcher.id] ??= emptyStats();
-
-    stats[team.pitcher.id].games++;
+    stats[team.pitcher.id].games = 1;
   }
 
-  const homeScore = [0];
-  const awayScore = [0];
-
+  const homeScore =;
+  const awayScore =;
   const log: string[] = [];
 
   let homeIndex = 0;
   let awayIndex = 0;
-
   let homePitcherFaced = 0;
   let awayPitcherFaced = 0;
 
@@ -165,24 +154,17 @@ export function simulateGame(
   ): { runs: number; nextIndex: number } {
     let outs = 0;
     let runs = 0;
-
     let bases = [false, false, false];
-
-    const batterIndex = battingIndex;
+    let currentBatterIdx = battingIndex;
 
     while (outs < 3) {
-      const batter = batting.lineup[batterIndex % batting.lineup.length];
+      const orderNum = (currentBatterIdx % batting.lineup.length) + 1;
+      const batter = batting.lineup[currentBatterIdx % batting.lineup.length];
+      currentBatterIdx++;
 
       const pitcher = defending.pitcher;
-
       const faced = top ? homePitcherFaced : awayPitcherFaced;
-
-      const result = rollPA(
-        batter,
-        pitcher,
-        faced,
-        rng
-      );
+      const result = rollPA(batter, pitcher, faced, rng);
 
       if (top) {
         homePitcherFaced++;
@@ -195,6 +177,8 @@ export function simulateGame(
 
       if (result !== 'BB') s.AB++;
 
+      let runScoredThisPlay = 0;
+
       if (result === 'SO') {
         s.SO++;
         ps.strikeouts++;
@@ -203,11 +187,10 @@ export function simulateGame(
         outs++;
       } else if (result === 'BB') {
         s.BB++;
-
         if (bases[0] && bases[1] && bases[2]) {
+          runScoredThisPlay = 1;
           runs++;
         }
-
         bases = [
           true,
           bases[0] || bases[1],
@@ -215,7 +198,6 @@ export function simulateGame(
         ];
       } else {
         s.H++;
-
         if (result === 'HR') s.HR++;
 
         const advance =
@@ -224,35 +206,30 @@ export function simulateGame(
           result === '3B' ? 3 : 4;
 
         if (result === 'HR') {
-          runs += 1 + bases.filter(Boolean).length;
+          runScoredThisPlay = 1 + bases.filter(Boolean).length;
+          runs += runScoredThisPlay;
           bases = [false, false, false];
         } else {
           const newBases = [false, false, false];
-
           for (let i = 2; i >= 0; i--) {
             if (bases[i]) {
               const target = i + advance;
-
               if (target >= 3) {
+                runScoredThisPlay++;
                 runs++;
               } else {
                 newBases[target] = true;
               }
             }
           }
-
           newBases[advance - 1] = true;
           bases = newBases;
         }
       }
 
       log.push(
-        `${inning}${top ? '回表' : '回裏'} ${batter.name}: ${result}`
+        `${inning}${top ? '回表' : '回裏'} [${orderNum}番] ${batter.name}: ${result}${runScoredThisPlay > 0 ? ` (+${runScoredThisPlay}点)` : ''}`
       );
-
-      if (runs > 0) {
-        log.push(`${batting.name} ${runs}点`);
-      }
 
       if (!top && inning >= 9 && homeScore[0] + runs > awayScore[0]) {
         break;
@@ -261,23 +238,12 @@ export function simulateGame(
 
     return {
       runs,
-      nextIndex: (batterIndex + 1) % batting.lineup.length
+      nextIndex: currentBatterIdx % batting.lineup.length
     };
   }
 
-  let finalInning = 9;
-
-  for (let inning = 1; inning <= 15; inning++) {
-    finalInning = inning;
-
-    const top = halfInning(
-      away,
-      home,
-      inning,
-      true,
-      awayIndex
-    );
-
+  for (let inning = 1; inning <= 12; inning++) {
+    const top = halfInning(away, home, inning, true, awayIndex);
     awayIndex = top.nextIndex;
     awayScore[0] += top.runs;
 
@@ -285,14 +251,7 @@ export function simulateGame(
       break;
     }
 
-    const bottom = halfInning(
-      home,
-      away,
-      inning,
-      false,
-      homeIndex
-    );
-
+    const bottom = halfInning(home, away, inning, false, homeIndex);
     homeIndex = bottom.nextIndex;
     homeScore[0] += bottom.runs;
 
@@ -302,18 +261,8 @@ export function simulateGame(
   }
 
   const isDraw = homeScore[0] === awayScore[0];
-
-  const winner = isDraw
-    ? null
-    : homeScore[0] > awayScore[0]
-      ? home
-      : away;
-
-  const loser = isDraw
-    ? null
-    : winner?.id === home.id
-      ? away
-      : home;
+  const winner = isDraw ? null : homeScore[0] > awayScore[0] ? home : away;
+  const loser = isDraw ? null : winner?.id === home.id ? away : home;
 
   if (winner) {
     stats[winner.pitcher.id].wins++;
