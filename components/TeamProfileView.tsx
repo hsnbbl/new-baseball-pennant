@@ -1,6 +1,6 @@
 'use client';
 
-import { getRankInfo, calcVelocityKmh } from '@/lib/statUtils';
+import { getRankInfo, calcVelocityKmh,formatEra } from '@/lib/statUtils';
 
 const PITCHER_ROLES = [
   { role: 'starter', slot: 1, label: '先発1番手' },
@@ -66,6 +66,11 @@ export default function TeamProfileView({
   const totalAB = teamPlayers.reduce((sum, p) => sum + (p.career_at_bats ?? 0), 0);
   const totalH = teamPlayers.reduce((sum, p) => sum + (p.career_hits ?? 0), 0);
   const totalHR = teamPlayers.reduce((sum, p) => sum + (p.career_home_runs ?? 0), 0);
+  const totalPitcherSO = pitchers.reduce((sum, p) => sum + (p.career_strikeouts ?? 0), 0);
+const totalEarnedRuns = pitchers.reduce((sum, p) => sum + (p.career_earned_runs ?? 0), 0);
+const totalInningsOuts = pitchers.reduce((sum, p) => sum + (p.career_innings_outs ?? 0), 0);
+const teamEra = formatEra(totalEarnedRuns, totalInningsOuts);
+
   const teamAvg = totalAB > 0 ? (totalH / totalAB).toFixed(3).replace(/^0/, '') : '.000';
 
   let runsScored = 0;
@@ -128,7 +133,10 @@ export default function TeamProfileView({
             { label: 'チーム本塁打', val: `${totalHR} 本` },
             { label: 'チーム打点(得点)', val: `${runsScored} 点` },
             { label: 'チーム失点', val: `${runsAllowed} 点` },
-            { label: 'チーム守備率', val: fieldingPct }
+            { label: 'チーム守備率', val: fieldingPct },
+            { label: 'チーム防御率', val: teamEra },
+{ label: 'チーム奪三振', val: `${totalPitcherSO} 個` }
+
           ].map(item => (
             <div key={item.label} style={{ background: '#fafaf8', border: '1px solid #e6e6e2', borderRadius: 6, padding: '10px 8px', textAlign: 'center' }}>
               <div style={{ fontSize: '0.74rem', color: '#666', marginBottom: 4 }}>{item.label}</div>

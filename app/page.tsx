@@ -190,10 +190,13 @@ export default function HomePage() {
   const myProfile = profiles.find(pr => pr.id === user.id) ?? null;
   const teamName = (id: string) => teams.find(t => t.id === id)?.name ?? '不明';
 
-  const avgTop = [...players].filter(p => p.career_at_bats >= 3).sort((a, b) => b.career_hits / b.career_at_bats - a.career_hits / a.career_at_bats).slice(0, 10);
-  const hrTop = [...players].filter(p => p.career_home_runs > 0).sort((a, b) => b.career_home_runs - a.career_home_runs).slice(0, 10);
-  const winTop = [...players].filter(p => p.career_wins > 0).sort((a, b) => b.career_wins - a.career_wins).slice(0, 10);
-  const soTop = [...players].filter(p => p.career_strikeouts > 0).sort((a, b) => b.career_strikeouts - a.career_strikeouts).slice(0, 10);
+const avgTop = [...players].filter(p => p.career_at_bats >= 3).sort((a, b) => b.career_hits / b.career_at_bats - a.career_hits / a.career_at_bats).slice(0, 10);
+const hrTop = [...players].filter(p => p.career_home_runs > 0).sort((a, b) => b.career_home_runs - a.career_home_runs).slice(0, 10);
+const rbiTop = [...players].filter(p => p.career_rbi > 0).sort((a, b) => b.career_rbi - a.career_rbi).slice(0, 10);
+const winTop = [...players].filter(p => p.career_wins > 0).sort((a, b) => b.career_wins - a.career_wins).slice(0, 10);
+const ipTop = [...players].filter(p => p.career_innings_outs > 0).sort((a, b) => b.career_innings_outs - a.career_innings_outs).slice(0, 10);
+const soTop = [...players].filter(p => p.career_strikeouts > 0).sort((a, b) => b.career_strikeouts - a.career_strikeouts).slice(0, 10);
+
 
   const menuItems: { key: TabKey; label: string }[] = [
     { key: 'standings', label: 'リーグ順位表' },
@@ -316,10 +319,13 @@ export default function HomePage() {
           {activeTab === 'leaders' && (
             <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
               {[
-                { title: '打率ランキング', list: avgTop, fmt: (p: any) => (p.career_hits / p.career_at_bats).toFixed(3).replace(/^0/, '') },
-                { title: '本塁打ランキング', list: hrTop, fmt: (p: any) => `${p.career_home_runs} 本` },
-                { title: '投手勝利ランキング', list: winTop, fmt: (p: any) => `${p.career_wins} 勝` },
-                { title: '奪三振ランキング', list: soTop, fmt: (p: any) => `${p.career_strikeouts} 個` }
+               { title: '打率ランキング（野手）', list: avgTop, fmt: (p: any) => (p.career_hits / p.career_at_bats).toFixed(3).replace(/^0/, '') },
+{ title: '本塁打ランキング（野手）', list: hrTop, fmt: (p: any) => `${p.career_home_runs} 本` },
+{ title: '打点ランキング（野手）', list: rbiTop, fmt: (p: any) => `${p.career_rbi} 点` },
+{ title: '勝利ランキング（投手）', list: winTop, fmt: (p: any) => `${p.career_wins} 勝` },
+{ title: '投球回ランキング（投手）', list: ipTop, fmt: (p: any) => `${Math.floor(p.career_innings_outs / 3)}.${p.career_innings_outs % 3} 回` },
+{ title: '奪三振ランキング（投手）', list: soTop, fmt: (p: any) => `${p.career_strikeouts} 個` }
+
               ].map(box => (
                 <div key={box.title} style={{ background: '#fff', border: '1px solid #dcdcd8', borderRadius: 6, overflow: 'hidden' }}>
                   <div style={{ padding: '9px 14px', background: '#efefec', borderBottom: '1px solid #dcdcd8', fontSize: '0.88rem', fontWeight: 700 }}>{box.title}</div>

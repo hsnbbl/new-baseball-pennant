@@ -26,11 +26,19 @@ export interface GamePlayerStats {
   games: number;
   AB: number;
   H: number;
+  doubles: number;
+  triples: number;
   HR: number;
+  RBI: number;
   SO: number;
   BB: number;
   wins: number;
+  losses: number;
+  innings_outs: number;
   strikeouts: number;
+  hits_allowed: number;
+  walks_allowed: number;
+  earned_runs: number;
   saves: number;
   holds: number;
 }
@@ -115,7 +123,10 @@ function rollPA(b: Batter, p: Pitcher, battersFaced: number, hasRunner: boolean,
 }
 
 function emptyStats(): GamePlayerStats {
-  return { games: 0, AB: 0, H: 0, HR: 0, SO: 0, BB: 0, wins: 0, strikeouts: 0, saves: 0, holds: 0 };
+  return {
+    games: 0, AB: 0, H: 0, doubles: 0, triples: 0, HR: 0, RBI: 0, SO: 0, BB: 0,
+    wins: 0, losses: 0, innings_outs: 0, strikeouts: 0, hits_allowed: 0, walks_allowed: 0, earned_runs: 0, saves: 0, holds: 0
+  };
 }
 
 const PITCH_TYPES = Array.of('ストレート', 'スライダー', 'フォーク', 'カーブ', 'チェンジアップ', 'カットボール', 'ツーシーム');
@@ -238,7 +249,6 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
 
       log.push(`■ ${orderNum}番 ${batter.name}（投手：${pitcher.name}）`);
 
-      // 1球ごとのカウント過程を生成
       let balls = 0;
       let strikes = 0;
       const targetBalls = result === 'BB' ? 3 : Math.floor(rng() * 3);
@@ -246,7 +256,6 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
 
       while (balls < targetBalls || strikes < targetStrikes) {
         const pType = pick(PITCH_TYPES, rng);
-        // ランナーがいる場合は低確率で暴投
         if ((first || second || third) && rng() < 0.015) {
           let wpScore = 0;
           if (third) { wpScore = 1; third = false; }
@@ -258,6 +267,7 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
             const oldA = awayScore;
             if (top) awayScore += wpScore; else homeScore += wpScore;
             runs += wpScore;
+            ensureStat(pitcher.id).earned_runs += wpScore;
             const tag = getScoreTag(!top, oldH, oldA, homeScore, awayScore);
             log.push(`  ${balls + strikes}球目：${pType} → 暴投！三塁ランナー生還！${tag}`);
             if (!top && inning >= 9 && homeScore > awayScore) { isWalkOff = true; break; }
@@ -273,8 +283,7 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
           log.push(`  ${balls + strikes}球目：${pType} → ボール（${balls}-${strikes}）`);
         } else if (strikes < targetStrikes) {
           strikes++;
-          const swingText = rng() < 0.5 ? '見逃しストライク' : '空振りストライク';
-          log.push(`  ${balls + strikes}球目：${pType} → ${swingText}（${balls}-${strikes}）`);
+          log.push(`  ${balls + strikes}球目：${pType} → ${rng() < 0.5 ? '見逃しストライク' : '空振りストライク'}（${balls}-${strikes}）`);
         } else {
           log.push(`  ${balls + strikes + 1}球目：${pType} → ファウル（${balls}-${strikes}）`);
         }
@@ -294,10 +303,12 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
       if (result === 'SO') {
         s.SO++;
         ps.strikeouts++;
+        ps.innings_outs++;
         outs++;
         playDesc = `${finalPitch} → ${rng() < 0.5 ? '空振り三振' : '見逃し三振'}（${outs}アウト）`;
       } else if (result === 'BB') {
         s.BB++;
+        ps.walks_allowed++;
         if (first && second && third) { runScoredThisPlay = 1; runs++; }
         third = third || (first && second);
         second = second || first;
@@ -305,13 +316,15 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
         playDesc = `${finalPitch} → ボール、四球で出塁${runScoredThisPlay > 0 ? '（押し出し！）' : ''}`;
       } else if (result === 'HBP') {
         s.BB++;
+        ps.walks_allowed++;
         if (first && second && third) { runScoredThisPlay = 1; runs++; }
         third = third || (first && second);
         second = second || first;
         first = true;
-        playDesc = `${finalPitch} → 死球！痛がりながらも一塁へ出塁${runScoredThisPlay > 0 ? '（押し出し！）' : ''}`;
+        playDesc = `${finalPitch} → 死球！一塁へ出塁${runScoredThisPlay > 0 ? '（押し出し！）' : ''}`;
       } else if (result === 'SAC') {
         outs++;
+        ps.innings_outs++;
         if (outs < 3) {
           if (third) { runScoredThisPlay = 1; runs++; third = false; }
           if (second) { third = true; second = false; }
@@ -331,6 +344,7 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
         playDesc = `${finalPitch}を打ち、${dir}の悪送球エラーで出塁！`;
       } else if (result === 'OUT') {
         outs++;
+        ps.innings_outs++;
         if (outs < 3 && third && rng() < 0.35) {
           runScoredThisPlay = 1;
           runs++;
@@ -344,6 +358,7 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
         }
       } else {
         s.H++;
+        ps.hits_allowed++;
         if (top) awayHits++; else homeHits++;
         if (result === 'HR') {
           s.HR++;
@@ -353,12 +368,14 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
           const dir = pick(OUTFIELD_DIRS, rng);
           playDesc = `${finalPitch}を打ち、${dir}スタンドへの${runScoredThisPlay === 4 ? '満塁' : runScoredThisPlay > 1 ? `${runScoredThisPlay}ラン` : 'ソロ'}ホームラン！`;
         } else if (result === '3B') {
+          s.triples++;
           runScoredThisPlay = (first ? 1 : 0) + (second ? 1 : 0) + (third ? 1 : 0);
           runs += runScoredThisPlay;
           first = false; second = false; third = true;
           const dir = pick(Array.of('右中間', '左中間', 'ライト線'), rng);
           playDesc = `${finalPitch}を打ち、${dir}へのスリーベースヒット！`;
         } else if (result === '2B') {
+          s.doubles++;
           runScoredThisPlay = (second ? 1 : 0) + (third ? 1 : 0);
           runs += runScoredThisPlay;
           third = first; second = true; first = false;
@@ -375,6 +392,8 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
 
       let scoreTag = '';
       if (runScoredThisPlay > 0) {
+        if (result !== 'ERR') s.RBI += runScoredThisPlay;
+        if (result !== 'ERR') ps.earned_runs += runScoredThisPlay;
         const oldH = homeScore;
         const oldA = awayScore;
         if (top) awayScore += runScoredThisPlay;
@@ -399,7 +418,7 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
     awayInnings.push(top.runs);
 
     if (inning >= 9 && homeScore > awayScore) {
-      homeInnings.push(-1); // 9回裏攻撃なし（X）
+      homeInnings.push(-1);
       break;
     }
 
@@ -414,13 +433,15 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
   const winner = isDraw ? null : homeScore > awayScore ? home : away;
   const loser = isDraw ? null : winner?.id === home.id ? away : home;
 
-  if (winner) {
+  if (winner && loser) {
     const isHomeWin = winner.id === home.id;
     const lastPitcher = isHomeWin ? homeActivePitcher : awayActivePitcher;
     const holdSet = isHomeWin ? homeHoldCandidates : awayHoldCandidates;
     const scoreDiff = Math.abs(homeScore - awayScore);
 
     ensureStat(winner.pitcher.id).wins++;
+    ensureStat(loser.pitcher.id).losses++;
+
     if (winner.closer && lastPitcher.id === winner.closer.id && scoreDiff <= 3) {
       ensureStat(winner.closer.id).saves++;
     }
@@ -439,15 +460,7 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
     home_score: homeScore,
     away_score: awayScore,
     summary_log: log,
-    box_score: {
-      awayInnings,
-      homeInnings,
-      awayHits,
-      homeHits,
-      awayErrors,
-      homeErrors,
-      isWalkOff
-    },
+    box_score: { awayInnings, homeInnings, awayHits, homeHits, awayErrors, homeErrors, isWalkOff },
     player_stats: stats,
     winner_team_id: winner?.id ?? null,
     loser_team_id: loser?.id ?? null,

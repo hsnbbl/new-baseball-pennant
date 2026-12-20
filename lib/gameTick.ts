@@ -137,22 +137,69 @@ export async function runGameTick() {
       if (updateError) throw updateError;
     }
 
-    for (const [playerId, stat] of Object.entries(result.player_stats)) {
+        for (const [playerId, stat] of Object.entries(result.player_stats)) {
       const { data: oldPlayer, error: oldError } =
         await supabaseAdmin.from('players').select('*').eq('id', playerId).single();
       if (oldError || !oldPlayer) continue;
+
+      const tName = teams.find(t => t.id === oldPlayer.team_id)?.name ?? '';
+      const yr = oldPlayer.age_seasons ?? 1;
 
       await supabaseAdmin.from('players').update({
         career_games: (oldPlayer.career_games ?? 0) + stat.games,
         career_at_bats: (oldPlayer.career_at_bats ?? 0) + stat.AB,
         career_hits: (oldPlayer.career_hits ?? 0) + stat.H,
+        career_doubles: (oldPlayer.career_doubles ?? 0) + stat.doubles,
+        career_triples: (oldPlayer.career_triples ?? 0) + stat.triples,
         career_home_runs: (oldPlayer.career_home_runs ?? 0) + stat.HR,
+        career_rbi: (oldPlayer.career_rbi ?? 0) + stat.RBI,
+        career_walks: (oldPlayer.career_walks ?? 0) + stat.BB,
+        career_strikeouts_batting: (oldPlayer.career_strikeouts_batting ?? 0) + stat.SO,
         career_wins: (oldPlayer.career_wins ?? 0) + stat.wins,
+        career_losses: (oldPlayer.career_losses ?? 0) + stat.losses,
+        career_innings_outs: (oldPlayer.career_innings_outs ?? 0) + stat.innings_outs,
         career_strikeouts: (oldPlayer.career_strikeouts ?? 0) + stat.strikeouts,
+        career_hits_allowed: (oldPlayer.career_hits_allowed ?? 0) + stat.hits_allowed,
+        career_walks_allowed: (oldPlayer.career_walks_allowed ?? 0) + stat.walks_allowed,
+        career_earned_runs: (oldPlayer.career_earned_runs ?? 0) + stat.earned_runs,
         career_saves: (oldPlayer.career_saves ?? 0) + stat.saves,
         career_holds: (oldPlayer.career_holds ?? 0) + stat.holds
       }).eq('id', playerId);
+
+      // 年度別成績テーブルにも同じ数字を加算
+      const { data: oldSeason } = await supabaseAdmin
+        .from('player_season_stats')
+        .select('*')
+        .eq('player_id', playerId)
+        .eq('season_year', yr)
+        .maybeSingle();
+
+      await supabaseAdmin.from('player_season_stats').upsert({
+        player_id: playerId,
+        season_year: yr,
+        real_age: oldPlayer.real_age ?? 18,
+        team_name: tName,
+        games: (oldSeason?.games ?? 0) + stat.games,
+        at_bats: (oldSeason?.at_bats ?? 0) + stat.AB,
+        hits: (oldSeason?.hits ?? 0) + stat.H,
+        doubles: (oldSeason?.doubles ?? 0) + stat.doubles,
+        triples: (oldSeason?.triples ?? 0) + stat.triples,
+        home_runs: (oldSeason?.home_runs ?? 0) + stat.HR,
+        rbi: (oldSeason?.rbi ?? 0) + stat.RBI,
+        walks: (oldSeason?.walks ?? 0) + stat.BB,
+        strikeouts_batting: (oldSeason?.strikeouts_batting ?? 0) + stat.SO,
+        wins: (oldSeason?.wins ?? 0) + stat.wins,
+        losses: (oldSeason?.losses ?? 0) + stat.losses,
+        innings_outs: (oldSeason?.innings_outs ?? 0) + stat.innings_outs,
+        strikeouts: (oldSeason?.strikeouts ?? 0) + stat.strikeouts,
+        hits_allowed: (oldSeason?.hits_allowed ?? 0) + stat.hits_allowed,
+        walks_allowed: (oldSeason?.walks_allowed ?? 0) + stat.walks_allowed,
+        earned_runs: (oldSeason?.earned_runs ?? 0) + stat.earned_runs,
+        saves: (oldSeason?.saves ?? 0) + stat.saves,
+        holds: (oldSeason?.holds ?? 0) + stat.holds
+      }, { onConflict: 'player_id,season_year' });
     }
+
 
     results.push({ home: home.name, away: away.name, home_score: result.home_score, away_score: result.away_score });
   }

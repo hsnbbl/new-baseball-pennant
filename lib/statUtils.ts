@@ -39,3 +39,51 @@ export const PREFECTURES = [
   '鳥取県','島根県','岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県',
   '福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県'
 ];
+export function formatAvg(hits: number, atBats: number): string {
+  if (!atBats || atBats <= 0) return '.000';
+  return (hits / atBats).toFixed(3).replace(/^0/, '');
+}
+
+export function formatOps(stats: {
+  at_bats?: number;
+  hits?: number;
+  doubles?: number;
+  triples?: number;
+  home_runs?: number;
+  walks?: number;
+}): string {
+  const ab = stats.at_bats ?? 0;
+  const h = stats.hits ?? 0;
+  const d = stats.doubles ?? 0;
+  const t = stats.triples ?? 0;
+  const hr = stats.home_runs ?? 0;
+  const bb = stats.walks ?? 0;
+
+  const obpDenom = ab + bb;
+  const obp = obpDenom > 0 ? (h + bb) / obpDenom : 0;
+
+  const singles = Math.max(0, h - d - t - hr);
+  const totalBases = singles + d * 2 + t * 3 + hr * 4;
+  const slg = ab > 0 ? totalBases / ab : 0;
+
+  return (obp + slg).toFixed(3).replace(/^0/, '');
+}
+
+export function formatInnings(outs: number): string {
+  const safeOuts = outs ?? 0;
+  const full = Math.floor(safeOuts / 3);
+  const rem = safeOuts % 3;
+  return `${full}.${rem}`;
+}
+
+export function formatWhip(hitsAllowed: number, walksAllowed: number, outs: number): string {
+  if (!outs || outs <= 0) return '0.00';
+  const innings = outs / 3;
+  return (((hitsAllowed ?? 0) + (walksAllowed ?? 0)) / innings).toFixed(2);
+}
+
+export function formatEra(earnedRuns: number, outs: number): string {
+  if (!outs || outs <= 0) return '0.00';
+  const innings = outs / 3;
+  return (((earnedRuns ?? 0) * 9) / innings).toFixed(2);
+}

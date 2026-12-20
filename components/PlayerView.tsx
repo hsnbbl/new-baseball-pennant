@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabaseBrowser';
-import { getRankInfo, calcVelocityKmh, FIELDER_STATS, PITCHER_STATS, PREFECTURES } from '@/lib/statUtils';
+import {
+  getRankInfo, calcVelocityKmh, FIELDER_STATS, PITCHER_STATS, PREFECTURES,
+  formatAvg, formatOps, formatInnings, formatWhip
+} from '@/lib/statUtils';
 
 export default function PlayerView({
   player,
@@ -23,6 +26,23 @@ export default function PlayerView({
   const [selectedMenu, setSelectedMenu] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+
+  // 年度別成績用
+  const [seasonStatsList, setSeasonStatsList] = useState<any[]>([]);
+  const [selectedYear, setSelectedYear] = useState<string>('1');
+
+  useEffect(() => {
+    if (!player?.id) return;
+    setSelectedYear(String(player.age_seasons ?? 1));
+    supabase
+      .from('player_season_stats')
+      .select('*')
+      .eq('player_id', player.id)
+      .order('season_year', { ascending: true })
+      .then(({ data }) => {
+        setSeasonStatsList(data ?? []);
+      });
+  }, [player?.id, player?.career_games]);
 
   const isCreatingPitcher = position === 'P';
   const appealList = isCreatingPitcher ? PITCHER_STATS : FIELDER_STATS;
@@ -47,20 +67,13 @@ export default function PlayerView({
     setBusy(true);
     setMessage('');
     let uploadedUrl: string | null = null;
-    if (avatarFile) {
-      uploadedUrl = await uploadAvatar(avatarFile);
-    }
+    if (avatarFile) uploadedUrl = await uploadAvatar(avatarFile);
 
     const res = await fetch('/api/player', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        team_id: teamId,
-        name,
-        position,
-        birthplace,
-        appeal_point: appealPoint,
-        avatar_url: uploadedUrl
+        team_id: teamId, name, position, birthplace, appeal_point: appealPoint, avatar_url: uploadedUrl
       })
     });
     const data = await res.json();
@@ -94,9 +107,7 @@ export default function PlayerView({
   async function practice() {
     if (!player) return;
     const isPitcher = player.position === 'P' || player.position === '投手';
-    const defaultMenu = isPitcher ? 'stat_velocity' : 'stat_contact';
-    const menuToSend = selectedMenu || defaultMenu;
-
+    const menuToSend = selectedMenu || (isPitcher ? 'stat_velocity' : 'stat_contact');
     setBusy(true);
     const res = await fetch('/api/player', {
       method: 'PATCH',
@@ -118,19 +129,16 @@ export default function PlayerView({
         <p style={{ fontSize: '0.84rem', color: '#666', marginBottom: 18 }}>
           全選手18歳・基本能力Fからスタートします。アピールポイント1つがE確定、さらに50%の確率でもう1つEランクが付きます。
         </p>
-
         {message && <div style={{ padding: 10, background: '#fef3c7', borderRadius: 4, marginBottom: 14, fontSize: '0.88rem', fontWeight: 600 }}>{message}</div>}
 
         <div style={{ marginBottom: 14 }}>
           <label style={labelStyle}>選手プロフィール画像（あとからいつでも変更可能）</label>
           <input type="file" accept="image/*" onChange={e => setAvatarFile(e.target.files?.[0] ?? null)} style={{ fontSize: '0.84rem' }} />
         </div>
-
         <div style={{ marginBottom: 14 }}>
           <label style={labelStyle}>選手名</label>
           <input placeholder="例：山田 太郎" value={name} onChange={e => setName(e.target.value)} style={inputStyle} />
         </div>
-
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
           <div>
             <label style={labelStyle}>出身地</label>
@@ -153,7 +161,6 @@ export default function PlayerView({
             </select>
           </div>
         </div>
-
         <div style={{ marginBottom: 14 }}>
           <label style={labelStyle}>入団球団</label>
           <select value={teamId} onChange={e => setTeamId(e.target.value)} style={inputStyle}>
@@ -161,14 +168,12 @@ export default function PlayerView({
             {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </div>
-
         <div style={{ marginBottom: 20 }}>
           <label style={labelStyle}>アピールポイント（{isCreatingPitcher ? '投手' : '野手'}能力から選択）</label>
           <select value={appealPoint} onChange={e => setAppealPoint(e.target.value)} style={inputStyle}>
             {appealList.map(opt => <option key={opt.key} value={opt.key}>{opt.appeal}</option>)}
           </select>
         </div>
-
         <button onClick={createPlayer} disabled={busy} style={{ width: '100%', padding: 12, background: '#2c3e50', color: '#fff', border: 'none', borderRadius: 4, fontSize: '0.95rem', fontWeight: 700, cursor: 'pointer' }}>
           {busy ? '登録中...' : '18歳ルーキーとして入団する'}
         </button>
@@ -179,8 +184,46 @@ export default function PlayerView({
   const isPitcher = player.position === 'P' || player.position === '投手';
   const statDefs = isPitcher ? PITCHER_STATS : FIELDER_STATS;
   const teamName = teams.find(t => t.id === player.team_id)?.name ?? '';
-  const battingAvg = player.career_at_bats > 0 ? (player.career_hits / player.career_at_bats).toFixed(3).replace(/^0/, '') : '.000';
 
+  const maxYear = Math.max(player.age_seasons ?? 1, ...seasonStatsList.map(s => s.season_year ?? 1));
+  const yearOptions = Array.from({ length: maxYear }, (_, i) => i + 1);
+  const currentSeasonObj = seasonStatsList.find(s => String(s.season_year) === selectedYear);
+
+  const dispStats = selectedYear === 'career'
+    ? {
+        games: player.career_games ?? 0,
+        at_bats: player.career_at_bats ?? 0,
+        hits: player.career_hits ?? 0,
+        doubles: player.career_doubles ?? 0,
+        triples: player.career_triples ?? 0,
+        home_runs: player.career_home_runs ?? 0,
+        rbi: player.career_rbi ?? 0,
+        walks: player.career_walks ?? 0,
+        strikeouts_batting: player.career_strikeouts_batting ?? 0,
+        wins: player.career_wins ?? 0,
+        losses: player.career_losses ?? 0,
+        innings_outs: player.career_innings_outs ?? 0,
+        strikeouts: player.career_strikeouts ?? 0,
+        hits_allowed: player.career_hits_allowed ?? 0,
+        walks_allowed: player.career_walks_allowed ?? 0
+      }
+    : {
+        games: currentSeasonObj?.games ?? 0,
+        at_bats: currentSeasonObj?.at_bats ?? 0,
+        hits: currentSeasonObj?.hits ?? 0,
+        doubles: currentSeasonObj?.doubles ?? 0,
+        triples: currentSeasonObj?.triples ?? 0,
+        home_runs: currentSeasonObj?.home_runs ?? 0,
+        rbi: currentSeasonObj?.rbi ?? 0,
+        walks: currentSeasonObj?.walks ?? 0,
+        strikeouts_batting: currentSeasonObj?.strikeouts_batting ?? 0,
+        wins: currentSeasonObj?.wins ?? 0,
+        losses: currentSeasonObj?.losses ?? 0,
+        innings_outs: currentSeasonObj?.innings_outs ?? 0,
+        strikeouts: currentSeasonObj?.strikeouts ?? 0,
+        hits_allowed: currentSeasonObj?.hits_allowed ?? 0,
+        walks_allowed: currentSeasonObj?.walks_allowed ?? 0
+      };
   const jst = new Date(Date.now() + 9 * 60 * 60 * 1000);
   const todayStr = jst.toISOString().slice(0, 10);
   const lastDate = player.last_point_reset_date;
@@ -232,9 +275,7 @@ export default function PlayerView({
                   <span>{s.label}</span>
                   <span>
                     <strong style={{ color: info.color, fontSize: '1.05rem', marginRight: 6 }}>{info.rank}</strong>
-                    <span style={{ color: '#666', fontSize: '0.82rem' }}>
-                      ({s.key === 'stat_velocity' ? `${calcVelocityKmh(val)}km/h` : val})
-                    </span>
+                    <span style={{ color: '#666', fontSize: '0.82rem' }}>({s.key === 'stat_velocity' ? `${calcVelocityKmh(val)}km/h` : val})</span>
                   </span>
                 </div>
               );
@@ -243,18 +284,38 @@ export default function PlayerView({
         </div>
 
         <div style={{ background: '#fafaf8', padding: 14, borderRadius: 4, border: '1px solid #eeeeea' }}>
-          <div style={{ fontWeight: 700, marginBottom: 8, color: '#444', fontSize: '0.84rem' }}>通算成績</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span style={{ fontWeight: 700, color: '#444', fontSize: '0.84rem' }}>年度別・通算成績</span>
+            <select
+              value={selectedYear}
+              onChange={e => setSelectedYear(e.target.value)}
+              style={{ padding: '3px 8px', fontSize: '0.8rem', borderRadius: 4, border: '1px solid #ccc', background: '#fff', fontWeight: 600 }}
+            >
+              {yearOptions.map(yr => (
+                <option key={yr} value={String(yr)}>{yr}年度目</option>
+              ))}
+              <option value="career">通算成績</option>
+            </select>
+          </div>
+
           <div style={{ lineHeight: 2 }}>
-            <div>出場試合：<strong>{player.career_games}</strong> 試合</div>
             {isPitcher ? (
               <>
-                <div>勝利数：<strong>{player.career_wins}</strong> 勝</div>
-                <div>奪三振：<strong>{player.career_strikeouts}</strong> 個</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>登板</span><strong>{dispStats.games} 試合</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>勝利</span><strong>{dispStats.wins} 勝</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>敗北</span><strong>{dispStats.losses} 敗</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>投球回</span><strong>{formatInnings(dispStats.innings_outs)} 回</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>奪三振</span><strong>{dispStats.strikeouts} 個</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>WHIP</span><strong>{formatWhip(dispStats.hits_allowed, dispStats.walks_allowed, dispStats.innings_outs)}</strong></div>
               </>
             ) : (
               <>
-                <div>打率：<strong>{battingAvg}</strong>（{player.career_at_bats}打数 {player.career_hits}安打）</div>
-                <div>本塁打：<strong>{player.career_home_runs}</strong> 本</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>打率</span><strong>{formatAvg(dispStats.hits, dispStats.at_bats)}</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>打点</span><strong>{dispStats.rbi} 点</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>本塁打</span><strong>{dispStats.home_runs} 本</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>安打</span><strong>{dispStats.hits} 本</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>三振</span><strong>{dispStats.strikeouts_batting} 個</strong></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>OPS</span><strong>{formatOps(dispStats)}</strong></div>
               </>
             )}
           </div>
