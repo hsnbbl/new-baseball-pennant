@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabaseBrowser';
 import {
   getRankInfo, calcVelocityKmh, FIELDER_STATS, PITCHER_STATS, PREFECTURES,
-  formatAvg, formatOps, formatInnings, formatWhip
+  formatAvg, formatOps, formatInnings, formatWhip,formatEra
 } from '@/lib/statUtils';
 
 export default function PlayerView({
@@ -205,7 +205,8 @@ export default function PlayerView({
         innings_outs: player.career_innings_outs ?? 0,
         strikeouts: player.career_strikeouts ?? 0,
         hits_allowed: player.career_hits_allowed ?? 0,
-        walks_allowed: player.career_walks_allowed ?? 0
+        walks_allowed: player.career_walks_allowed ?? 0,
+        earned_runs: player.career_earned_runs ?? 0
       }
     : {
         games: currentSeasonObj?.games ?? 0,
@@ -222,7 +223,8 @@ export default function PlayerView({
         innings_outs: currentSeasonObj?.innings_outs ?? 0,
         strikeouts: currentSeasonObj?.strikeouts ?? 0,
         hits_allowed: currentSeasonObj?.hits_allowed ?? 0,
-        walks_allowed: currentSeasonObj?.walks_allowed ?? 0
+        walks_allowed: currentSeasonObj?.walks_allowed ?? 0,
+        earned_runs: currentSeasonObj?.earned_runs ?? 0
       };
   const jst = new Date(Date.now() + 9 * 60 * 60 * 1000);
   const todayStr = jst.toISOString().slice(0, 10);
@@ -300,6 +302,8 @@ export default function PlayerView({
 
           <div style={{ lineHeight: 2 }}>
             {isPitcher ? (
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>防御率</span><strong>{formatEra(dispStats.earned_runs, dispStats.innings_outs)}</strong></div>
+
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>登板</span><strong>{dispStats.games} 試合</strong></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>勝利</span><strong>{dispStats.wins} 勝</strong></div>
