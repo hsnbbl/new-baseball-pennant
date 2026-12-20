@@ -1,5 +1,6 @@
 import { supabaseAdmin } from './supabaseAdmin';
 import { simulateGame } from './baseballEngine';
+import { processOffseason } from './offseason';
 
 export async function runGameTick() {
   const { data: seasons, error: seasonError } =
@@ -18,11 +19,8 @@ export async function runGameTick() {
   }
 
   if (season.current_tick >= 140) {
-    await supabaseAdmin
-      .from('seasons')
-      .update({ status: 'finished' })
-      .eq('id', season.id);
-    return { message: 'シーズン終了済みです。' };
+    await processOffseason(season.id);
+    return { message: 'オフシーズン処理が完了し、新シーズンが開幕しました！' };
   }
 
   const nextTick = season.current_tick + 1;
@@ -48,7 +46,7 @@ export async function runGameTick() {
     return { message: 'チーム数が不足しています。' };
   }
 
-  // 総当たりローテーション（サークル方式）で対戦カードを生成
+  // 総当たりローテーション（サークル方式）
   const n = teams.length;
   const fixed = teams[0];
   const rotating = teams.slice(1);
@@ -60,12 +58,8 @@ export async function runGameTick() {
   for (let i = 0; i < Math.floor(n / 2); i++) {
     const t1 = ordered[i];
     const t2 = ordered[n - 1 - i];
-    // 奇数ティックと偶数ティックでホーム・アウェイを入れ替え
-    if (nextTick % 2 === 1) {
-      pairs.push([t1, t2]);
-    } else {
-      pairs.push([t2, t1]);
-    }
+    if (nextTick % 2 === 1) pairs.push([t1, t2]);
+    else pairs.push([t2, t1]);
   }
 
   const results = [];
@@ -84,7 +78,6 @@ export async function runGameTick() {
     const homePlayers = players?.filter(p => p.team_id === home.id) ?? [];
     const awayPlayers = players?.filter(p => p.team_id === away.id) ?? [];
 
-    // 先発投手の決定：監督が指定していればその投手、未指定(AI監督)なら投手陣でローテーション
     const selectPitcher = (team: any, teamPlayers: any[]) => {
       const pitchers = teamPlayers.filter(p => p.position === 'P' || p.position === '投手');
       if (pitchers.length === 0) return null;
@@ -102,7 +95,6 @@ export async function runGameTick() {
       throw new Error(`${home.name} または ${away.name} に投手がいません。`);
     }
 
-    // 野手9人の選抜：人間の選手を優先しつつ打順順に9人選ぶ
     const selectLineup = (team: any, teamPlayers: any[], pitcherId: string) => {
       const fielders = teamPlayers.filter(
         p => p.id !== pitcherId && p.position !== 'P' && p.position !== '投手'
@@ -112,7 +104,6 @@ export async function runGameTick() {
           .sort((a, b) => (a.batting_order ?? 99) - (b.batting_order ?? 99))
           .slice(0, 9);
       }
-      // AI監督は人間プレイヤー(is_ai=false)を優先的にスタメン起用
       const sorted = [...fielders].sort((a, b) => {
         if (a.is_ai !== b.is_ai) return a.is_ai ? 1 : -1;
         return (a.batting_order ?? 99) - (b.batting_order ?? 99);
@@ -151,13 +142,9 @@ export async function runGameTick() {
       let losses = team.losses;
       let draws = team.draws;
 
-      if (result.is_draw) {
-        draws++;
-      } else if (result.winner_team_id === team.id) {
-        wins++;
-      } else {
-        losses++;
-      }
+      if (result.is_draw) draws++;
+      else if (result.winner_team_id === team.id) wins++;
+      else losses++;
 
       const { error: updateError } = await supabaseAdmin
         .from('teams')
@@ -200,9 +187,20 @@ export async function runGameTick() {
     });
   }
 
+  // 140試合目に到達したらその場でオフシーズン処理を実行して新シーズン開幕！
+  if (nextTick >= 140) {
+    await processOffseason(season.id);
+    return {
+      tick: nextTick,
+      games: results,
+      season_finished: true,
+      message: '第140節が終了し、契約更改・加齢処理を経て新シーズンが開幕しました！'
+    };
+  }
+
   return {
     tick: nextTick,
     games: results,
-    season_finished: nextTick >= 140
+    season_finished: false
   };
 }

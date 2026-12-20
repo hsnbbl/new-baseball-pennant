@@ -5,6 +5,9 @@ import { createSupabaseBrowser } from '@/lib/supabaseBrowser';
 import AdminTickButton from '@/components/AdminTickButton';
 import PlayerView from '@/components/PlayerView';
 import ManagerView from '@/components/ManagerView';
+import CommunityView from '@/components/CommunityView';
+type TabKey = 'standings' | 'games' | 'leaders' | 'player' | 'manager' | 'tweets' | 'rooms' | 'dm' | 'admin';
+
 
 type TabKey = 'standings' | 'games' | 'leaders' | 'player' | 'manager' | 'admin';
 
@@ -102,6 +105,9 @@ export default function HomePage() {
     { key: 'leaders', label: '個人タイトル' },
     { key: 'player', label: '選手ルーム' },
     { key: 'manager', label: '監督室' },
+    { key: 'tweets', label: '選手つぶやき' },
+{ key: 'rooms', label: 'パブリックルーム' },
+{ key: 'dm', label: 'プライベートチャット' },
     { key: 'admin', label: '管理メニュー' }
   ];
 
@@ -235,6 +241,10 @@ export default function HomePage() {
           {activeTab === 'player' && <PlayerView player={myPlayer} teams={teams} onRefresh={loadData} />}
           {activeTab === 'manager' && <ManagerView userId={user.id} teams={teams} players={players} onRefresh={loadData} />}
           {activeTab === 'admin' && <AdminTickButton onTickComplete={loadData} />}
+          {activeTab === 'tweets' && <CommunityView mode="tweets" user={user} myPlayer={myPlayer} teams={teams} players={players} />}
+{activeTab === 'rooms' && <CommunityView mode="rooms" user={user} myPlayer={myPlayer} teams={teams} players={players} />}
+{activeTab === 'dm' && <CommunityView mode="dm" user={user} myPlayer={myPlayer} teams={teams} players={players} />}
+
         </main>
       </div>
     </div>
