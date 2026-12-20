@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { createSupabaseBrowser } from '@/lib/supabaseBrowser';
 import {
   getRankInfo, calcVelocityKmh, FIELDER_STATS, PITCHER_STATS, PREFECTURES,
-  formatAvg, formatOps, formatInnings, formatWhip,formatEra
+  formatAvg, formatOps, formatInnings, formatWhip, formatEra
 } from '@/lib/statUtils';
 
 export default function PlayerView({
@@ -27,7 +27,6 @@ export default function PlayerView({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
-  // 年度別成績用
   const [seasonStatsList, setSeasonStatsList] = useState<any[]>([]);
   const [selectedYear, setSelectedYear] = useState<string>('1');
 
@@ -288,23 +287,16 @@ export default function PlayerView({
         <div style={{ background: '#fafaf8', padding: 14, borderRadius: 4, border: '1px solid #eeeeea' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <span style={{ fontWeight: 700, color: '#444', fontSize: '0.84rem' }}>年度別・通算成績</span>
-            <select
-              value={selectedYear}
-              onChange={e => setSelectedYear(e.target.value)}
-              style={{ padding: '3px 8px', fontSize: '0.8rem', borderRadius: 4, border: '1px solid #ccc', background: '#fff', fontWeight: 600 }}
-            >
-              {yearOptions.map(yr => (
-                <option key={yr} value={String(yr)}>{yr}年度目</option>
-              ))}
+            <select value={selectedYear} onChange={e => setSelectedYear(e.target.value)} style={{ padding: '3px 8px', fontSize: '0.8rem', borderRadius: 4, border: '1px solid #ccc', background: '#fff', fontWeight: 600 }}>
+              {yearOptions.map(yr => <option key={yr} value={String(yr)}>{yr}年度目</option>)}
               <option value="career">通算成績</option>
             </select>
           </div>
 
           <div style={{ lineHeight: 2 }}>
             {isPitcher ? (
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>防御率</span><strong>{formatEra(dispStats.earned_runs, dispStats.innings_outs)}</strong></div>
-
               <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>防御率</span><strong>{formatEra(dispStats.earned_runs, dispStats.innings_outs)}</strong></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>登板</span><strong>{dispStats.games} 試合</strong></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>勝利</span><strong>{dispStats.wins} 勝</strong></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #ecece8' }}><span>敗北</span><strong>{dispStats.losses} 敗</strong></div>
