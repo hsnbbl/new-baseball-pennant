@@ -13,6 +13,10 @@ export interface Pitcher {
   name: string;
   stat_pitching: number;
   stat_stamina: number;
+  stat_velocity?: number;
+  stat_control?: number;
+  stat_breaking?: number;
+  stat_mental?: number;
 }
 
 export interface GamePlayerStats {
@@ -50,12 +54,21 @@ export function effectivePitching(
   p: Pitcher,
   battersFaced: number
 ): number {
-  const limit = 18 + p.stat_stamina * 0.18;
+  const vel = p.stat_velocity ?? p.stat_pitching;
+  const brk = p.stat_breaking ?? p.stat_pitching;
+  const mnt = p.stat_mental ?? 50;
+
+  // 球威・球速・変化球の総合力で基本投球力を算出
+  const basePower = p.stat_pitching * 0.4 + vel * 0.3 + brk * 0.3;
+
+  // スタミナと精神力でスタミナ切れ限界と疲労耐性を決定
+  const limit = 18 + p.stat_stamina * 0.18 + mnt * 0.04;
   const fatigue = Math.min(
     1,
     Math.max(0, (battersFaced - limit) / 10)
   );
-  return p.stat_pitching - 30 * fatigue;
+  const mentalResist = 1 - (mnt / 250);
+  return basePower - 30 * fatigue * mentalResist;
 }
 
 export function calcProbs(
@@ -67,9 +80,10 @@ export function calcProbs(
   const zw = z(b.stat_power);
   const zs = z(b.stat_speed);
   const zp = z(effectivePitching(p, battersFaced));
+  const zCtrl = z(p.stat_control ?? p.stat_pitching);
 
   const so = 0.180 * Math.exp(-0.55 * zc + 0.45 * zp);
-  const bb = 0.085 * Math.exp(0.10 * zc + 0.15 * zw - 0.25 * zp);
+  const bb = 0.085 * Math.exp(0.10 * zc + 0.15 * zw - 0.15 * zp - 0.25 * zCtrl);
   const hr = 0.023 * Math.exp(1.30 * zw + 0.35 * zc - 0.35 * zp);
   const b3 = 0.004 * Math.exp(1.00 * zs + 0.20 * zc - 0.15 * zp);
   const b2 = 0.043 * Math.exp(0.50 * zw + 0.30 * zc + 0.20 * zs - 0.20 * zp);
@@ -136,8 +150,8 @@ export function simulateGame(
     stats[team.pitcher.id].games = 1;
   }
 
-  const homeScore =[0];
-  const awayScore =[0];
+  const homeScore =;
+  const awayScore =;
   const log: string[] = [];
 
   let homeIndex = 0;
