@@ -304,7 +304,13 @@ export default function CommunityView({
               {roomMessages.length === 0 ? <p style={{ color: '#999', fontSize: '0.84rem', textAlign: 'center' }}>まだメッセージがありません。</p> : roomMessages.map(m => (
                 <div key={m.id} style={{ marginBottom: 12, paddingBottom: 10, borderBottom: '1px solid #f4f4f0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#666', marginBottom: 3 }}>
-                    <strong style={{ color: m.user_id === user.id ? '#2e6f40' : '#222' }}>{m.author_name}</strong>
+                    <button
+  onClick={() => m.user_id && onSelectUser(m.user_id)}
+  style={{ background: 'none', border: 'none', padding: 0, color: m.user_id === user.id ? '#2e6f40' : '#1b4f72', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontSize: '0.8rem' }}
+>
+  {m.author_name}
+</button>
+
                     <span>{fmtTime(m.created_at)}</span>
                   </div>
                   <div style={{ fontSize: '0.88rem', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{m.content}</div>
@@ -348,7 +354,20 @@ export default function CommunityView({
               const isMine = m.sender_id === user.id;
               return (
                 <div key={m.id} style={{ marginBottom: 10, textAlign: isMine ? 'right' : 'left' }}>
-                  <div style={{ fontSize: '0.74rem', color: '#777', marginBottom: 2 }}>{isMine ? '自分' : m.sender_name} ・ {fmtTime(m.created_at)}</div>
+                  <div style={{ fontSize: '0.74rem', color: '#777', marginBottom: 2 }}>
+  {isMine ? (
+    '自分'
+  ) : (
+    <button
+      onClick={() => m.sender_id && onSelectUser(m.sender_id)}
+      style={{ background: 'none', border: 'none', padding: 0, color: '#1b4f72', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontSize: '0.74rem' }}
+    >
+      {m.sender_name}
+    </button>
+  )}{' '}
+  ・ {fmtTime(m.created_at)}
+</div>
+
                   <div style={{ display: 'inline-block', padding: '8px 12px', borderRadius: 8, background: isMine ? '#2c3e50' : '#f0f0ec', color: isMine ? '#fff' : '#222', fontSize: '0.88rem', textAlign: 'left', maxWidth: '80%', whiteSpace: 'pre-wrap' }}>{m.content}</div>
                 </div>
               );
