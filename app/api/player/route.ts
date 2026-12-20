@@ -81,8 +81,20 @@ export async function POST(request: Request) {
     stats[others[randInt(0, others.length - 1)]] = randInt(40, 43);
   }
 
-  const growthTypes = ['早熟', '普通', '晩成', '超晩成'];
+    const growthTypes = ['早熟', '普通', '晩成', '超晩成'];
   const growth_type = growthTypes[randInt(0, growthTypes.length - 1)];
+
+  // 世代数をカウントアップ（1世代目、2世代目...）
+  const { data: prof } = await supabaseAdmin
+    .from('profiles')
+    .select('generation_count')
+    .eq('id', user.id)
+    .maybeSingle();
+  const nextGen = (prof?.generation_count ?? 0) + 1;
+
+  await supabaseAdmin
+    .from('profiles')
+    .upsert({ id: user.id, username: user.email?.split('@')[0] ?? 'ユーザー', generation_count: nextGen }, { onConflict: 'id' });
 
   const { data: player, error } = await supabaseAdmin
     .from('players')
@@ -96,6 +108,7 @@ export async function POST(request: Request) {
       avatar_url: avatar_url || null,
       real_age: 18,
       growth_type,
+      generation: nextGen,
       action_points: 15,
       last_point_reset_date: getTodayJST(),
       status: 'active',
@@ -110,6 +123,7 @@ export async function POST(request: Request) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true, player });
 }
+
 
 export async function PATCH(request: Request) {
   const user = await getUser();
