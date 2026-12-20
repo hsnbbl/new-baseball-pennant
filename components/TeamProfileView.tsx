@@ -9,12 +9,12 @@ const PITCHER_ROLES = [
   { role: 'starter', slot: 4, label: '先発4番手' },
   { role: 'starter', slot: 5, label: '先発5番手' },
   { role: 'starter', slot: 6, label: '先発6番手' },
-  { role: 'reliever', slot: 1, label: '中継ぎ1（勝パ）' },
-  { role: 'reliever', slot: 2, label: '中継ぎ2（勝パ）' },
-  { role: 'reliever', slot: 3, label: '中継ぎ3（便利屋）' },
-  { role: 'reliever', slot: 4, label: '中継ぎ4（敗戦）' },
-  { role: 'reliever', slot: 5, label: '中継ぎ5（敗戦）' },
-  { role: 'closer', slot: 1, label: '抑え（守護神）' }
+  { role: 'reliever', slot: 1, label: '中継ぎ1番手' },
+  { role: 'reliever', slot: 2, label: '中継ぎ2番手' },
+  { role: 'reliever', slot: 3, label: '中継ぎ3番手' },
+  { role: 'reliever', slot: 4, label: '中継ぎ4番手' },
+  { role: 'reliever', slot: 5, label: '中継ぎ5番手' },
+  { role: 'closer', slot: 1, label: '抑え' }
 ] as const;
 
 export default function TeamProfileView({

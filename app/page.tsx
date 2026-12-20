@@ -8,9 +8,12 @@ import ManagerView from '@/components/ManagerView';
 import CommunityView from '@/components/CommunityView';
 import PublicProfileView from '@/components/PublicProfileView';
 import TeamProfileView from '@/components/TeamProfileView';
+import GameDetailView from '@/components/GameDetailView';
 
 
-type TabKey = 'standings' | 'games' | 'leaders' | 'player' | 'manager' | 'tweets' | 'rooms' | 'dm' | 'myProfile' | 'publicPlayer' | 'publicUser' | 'publicTeam' | 'admin';
+
+type TabKey = 'standings' | 'games' | 'leaders' | 'player' | 'manager' | 'tweets' | 'rooms' | 'dm' | 'myProfile' | 'publicPlayer' | 'publicUser' | 'publicTeam' | 'gameDetail' | 'admin';
+
 
 
 export default function HomePage() {
@@ -20,6 +23,8 @@ export default function HomePage() {
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
+  const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
+
   const [dmTargetId, setDmTargetId] = useState<string | null>(null);
 
   const [teams, setTeams] = useState<any[]>([]);
@@ -116,6 +121,14 @@ export default function HomePage() {
     setSelectedTeamId(teamId);
     setActiveTab('publicTeam');
   }
+  function openGameDetail(gameId: string) {
+  if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam' && activeTab !== 'gameDetail') {
+    setPrevTab(activeTab);
+  }
+  setSelectedGameId(gameId);
+  setActiveTab('gameDetail');
+}
+
 
 
   function startDMWith(targetId: string) {
@@ -271,17 +284,41 @@ export default function HomePage() {
               <div style={{ padding: '10px 16px', background: '#efefec', borderBottom: '1px solid #dcdcd8', fontSize: '0.9rem', fontWeight: 700 }}>最新の試合結果（クリックで全打席経過）</div>
               <div style={{ padding: '6px 16px' }}>
                 {games.length === 0 ? <p style={{ color: '#999', fontSize: '0.88rem' }}>まだ試合データがありません。</p> : games.map((g, idx) => (
-                  <details key={g.id} style={{ borderTop: idx > 0 ? '1px solid #f0f0ec' : 'none', padding: '11px 0' }}>
-                    <summary style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.9rem', gap: 6 }}>
-                      <span style={{ color: '#777', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>第{g.tick_number}節</span>
-                      <span style={{ flex: 1, textAlign: 'right', fontWeight: 600 }}>{teamName(g.home_team_id)}</span>
-                      <span style={{ padding: '0 10px', fontFamily: 'monospace', fontWeight: 700, whiteSpace: 'nowrap' }}>{g.home_score} - {g.away_score}</span>
-                      <span style={{ flex: 1, textAlign: 'left', fontWeight: 600 }}>{teamName(g.away_team_id)}</span>
-                    </summary>
-                    <div style={{ marginTop: 10, padding: 10, background: '#fafaf8', borderRadius: 4, maxHeight: 220, overflowY: 'auto', fontSize: '0.8rem', lineHeight: 1.65, color: '#444' }}>
-                      {Array.isArray(g.summary_log) && g.summary_log.map((line: string, i: number) => <div key={i}>{line}</div>)}
-                    </div>
-                  </details>
+                  {activeTab === 'games' && (
+  <section style={{ background: '#fff', border: '1px solid #dcdcd8', borderRadius: 6, overflow: 'hidden' }}>
+    <div style={{ padding: '10px 16px', background: '#efefec', borderBottom: '1px solid #dcdcd8', fontSize: '0.9rem', fontWeight: 700 }}>
+      最新の試合結果（クリックでスコアボード・一球速報）
+    </div>
+    <div style={{ padding: '4px 16px' }}>
+      {games.length === 0 ? <p style={{ color: '#999', fontSize: '0.88rem' }}>まだ試合データがありません。</p> : games.map((g, idx) => (
+        <button
+          key={g.id}
+          onClick={() => openGameDetail(g.id)}
+          style={{
+            width: '100%',
+            background: 'none',
+            border: 'none',
+            borderTop: idx > 0 ? '1px solid #f0f0ec' : 'none',
+            padding: '12px 4px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            fontSize: '0.9rem',
+            gap: 6,
+            cursor: 'pointer',
+            color: '#222'
+          }}
+        >
+          <span style={{ color: '#777', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>第{g.tick_number}節</span>
+          <span style={{ flex: 1, textAlign: 'right', fontWeight: 600, textDecoration: 'underline' }}>{teamName(g.home_team_id)}</span>
+          <span style={{ padding: '0 10px', fontFamily: 'monospace', fontWeight: 700, whiteSpace: 'nowrap' }}>{g.home_score} - {g.away_score}</span>
+          <span style={{ flex: 1, textAlign: 'left', fontWeight: 600, textDecoration: 'underline' }}>{teamName(g.away_team_id)}</span>
+        </button>
+      ))}
+    </div>
+  </section>
+)}
+
                 ))}
               </div>
             </section>
@@ -344,6 +381,15 @@ export default function HomePage() {
               onRefresh={loadData}
             />
           )}
+          {activeTab === 'gameDetail' && (
+  <GameDetailView
+    game={games.find(g => g.id === selectedGameId) ?? null}
+    teams={teams}
+    onSelectTeam={openPublicTeam}
+    onBack={() => setActiveTab(prevTab)}
+  />
+)}
+
           {activeTab === 'admin' && <AdminTickButton onTickComplete={loadData} />}
           {activeTab === 'publicTeam' && (
   <TeamProfileView

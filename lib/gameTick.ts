@@ -117,7 +117,8 @@ export async function runGameTick() {
       away_team_id: away.id,
       home_score: result.home_score,
       away_score: result.away_score,
-      summary_log: result.summary_log
+      summary_log: result.summary_log,
+      box_score: result.box_score
     });
     if (gameError) throw gameError;
 
