@@ -1,6 +1,6 @@
 export const metadata = {
-  title: 'オンライン野球ペナントシミュレーター',
-  description: 'Webブラウザで遊べる野球ペナントゲーム',
+  title: 'NEW BASEBALL LEAGUE',
+  description: '新しい野球ペナントゲーム',
 };
 
 export default function RootLayout({

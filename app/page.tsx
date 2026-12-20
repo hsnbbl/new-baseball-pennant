@@ -119,7 +119,7 @@ export default function HomePage() {
     return (
       <div style={{ minHeight: '100vh', background: '#f7f7f5', color: '#222', fontFamily: 'sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
         <div style={{ width: '100%', maxWidth: 400, background: '#fff', border: '1px solid #dcdcd8', borderRadius: 8, padding: 28 }}>
-          <h1 style={{ margin: '0 0 6px 0', fontSize: '1.35rem', color: '#1a252f', textAlign: 'center' }}>オンライン野球ペナント</h1>
+          <h1 style={{ margin: '0 0 6px 0', fontSize: '1.35rem', color: '#1a252f', textAlign: 'center' }}>NEW BASEBALL LEAGUE</h1>
           <p style={{ margin: '0 0 22px 0', fontSize: '0.84rem', color: '#666', textAlign: 'center' }}>
             {isSignUpMode ? '新規アカウント作成' : '選手または監督としてリーグに参加しよう'}
           </p>
@@ -180,7 +180,7 @@ export default function HomePage() {
     <div style={{ minHeight: '100vh', background: '#f7f7f5', color: '#222', fontFamily: 'sans-serif' }}>
       <header style={{ background: '#fff', borderBottom: '1px solid #dcdcd8', padding: '12px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, flexWrap: 'wrap' }}>
-          <h1 style={{ margin: 0, fontSize: '1.15rem', color: '#1a252f' }}>オンライン野球ペナント</h1>
+          <h1 style={{ margin: 0, fontSize: '1.15rem', color: '#1a252f' }}>NEW BASEBALL LEAGUE</h1>
           {season && <span style={{ fontSize: '0.82rem', color: '#555' }}>シーズン進行 ｜ <strong>{season.current_tick}</strong> / 140 試合</span>}
         </div>
         <div style={{ fontSize: '0.82rem', color: '#444' }}>@{myProfile?.username ?? user.email?.split('@')[0]}</div>
