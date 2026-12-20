@@ -42,21 +42,37 @@ export default function HomePage() {
     setCheckingAuth(false);
     if (!authUser) return;
 
-    const { data: s } = await supabase.from('seasons').select('*').order('created_at', { ascending: false }).limit(1).maybeSingle();
+    const [
+      { data: s },
+      { data: t },
+      { data: g },
+      { data: p },
+      { data: pr }
+    ] = await Promise.all([
+      supabase.from('seasons').select('*').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('teams').select('*'),
+      supabase.from('games').select('*').order('tick_number', { ascending: false }).limit(100),
+      supabase.from('players').select('*').eq('status', 'active'),
+      supabase.from('profiles').select('*')
+    ]);
+
     setSeason(s);
 
-    const { data: t } = await supabase.from('teams').select('*').order('wins', { ascending: false });
-    setTeams(t ?? []);
+    const sorted = (t ?? []).sort((a, b) => {
+      const totalA = a.wins + a.losses;
+      const totalB = b.wins + b.losses;
+      const pctA = totalA > 0 ? a.wins / totalA : 0;
+      const pctB = totalB > 0 ? b.wins / totalB : 0;
+      if (pctB !== pctA) return pctB - pctA;
+      return b.wins - a.wins;
+    });
+    setTeams(sorted);
 
-    const { data: g } = await supabase.from('games').select('*').order('tick_number', { ascending: false }).limit(100);
     setGames(g ?? []);
-
-    const { data: p } = await supabase.from('players').select('*').eq('status', 'active');
     setPlayers(p ?? []);
-
-    const { data: pr } = await supabase.from('profiles').select('*');
     setProfiles(pr ?? []);
   }
+
 
   useEffect(() => {
     loadData();
