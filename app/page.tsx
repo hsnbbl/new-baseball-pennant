@@ -99,24 +99,24 @@ export default function HomePage() {
     setUser(null);
   }
 
-  function openPublicPlayer(playerId: string)
-  function openPublicTeam(teamId: string) {
-  if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam') {
-    setPrevTab(activeTab);
-  }
-  setSelectedTeamId(teamId);
-  setActiveTab('publicTeam');
-} {
-    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser') setPrevTab(activeTab);
+    function openPublicPlayer(playerId: string) {
+    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam') setPrevTab(activeTab);
     setSelectedPlayerId(playerId);
     setActiveTab('publicPlayer');
   }
 
   function openPublicUser(userId: string) {
-    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser') setPrevTab(activeTab);
+    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam') setPrevTab(activeTab);
     setSelectedUserId(userId);
     setActiveTab('publicUser');
   }
+
+  function openPublicTeam(teamId: string) {
+    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam') setPrevTab(activeTab);
+    setSelectedTeamId(teamId);
+    setActiveTab('publicTeam');
+  }
+
 
   function startDMWith(targetId: string) {
     setDmTargetId(targetId);
