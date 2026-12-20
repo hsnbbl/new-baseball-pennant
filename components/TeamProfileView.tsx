@@ -2,6 +2,21 @@
 
 import { getRankInfo, calcVelocityKmh } from '@/lib/statUtils';
 
+const PITCHER_ROLES = [
+  { role: 'starter', slot: 1, label: '先発1番手' },
+  { role: 'starter', slot: 2, label: '先発2番手' },
+  { role: 'starter', slot: 3, label: '先発3番手' },
+  { role: 'starter', slot: 4, label: '先発4番手' },
+  { role: 'starter', slot: 5, label: '先発5番手' },
+  { role: 'starter', slot: 6, label: '先発6番手' },
+  { role: 'reliever', slot: 1, label: '中継ぎ1（勝パ）' },
+  { role: 'reliever', slot: 2, label: '中継ぎ2（勝パ）' },
+  { role: 'reliever', slot: 3, label: '中継ぎ3（便利屋）' },
+  { role: 'reliever', slot: 4, label: '中継ぎ4（敗戦）' },
+  { role: 'reliever', slot: 5, label: '中継ぎ5（敗戦）' },
+  { role: 'closer', slot: 1, label: '抑え（守護神）' }
+] as const;
+
 export default function TeamProfileView({
   teamId,
   teams,
@@ -38,7 +53,10 @@ export default function TeamProfileView({
   const teamPlayers = players.filter(p => p.team_id === team.id && p.status === 'active');
 
   const pitchers = teamPlayers.filter(p => p.position === 'P' || p.position === '投手');
-  const startingPitcher = pitchers.find(p => p.id === team.starting_pitcher_player_id) ?? pitchers[0];
+  const assignedPitchers = PITCHER_ROLES.map(r => {
+    const found = pitchers.find(p => (p.pitcher_role ?? 'starter') === r.role && (p.pitcher_slot ?? 1) === r.slot);
+    return { ...r, player: found ?? null };
+  });
 
   const fielders = teamPlayers
     .filter(p => p.position !== 'P' && p.position !== '投手')
@@ -120,31 +138,7 @@ export default function TeamProfileView({
         </div>
       </div>
 
-      {startingPitcher && (
-        <div style={{ marginBottom: 20 }}>
-          <div style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: 8, color: '#333' }}>先発投手</div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: '#fafaf8', border: '1px solid #e6e6e2', borderRadius: 6 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              {startingPitcher.avatar_url ? (
-                <img src={startingPitcher.avatar_url} alt="" style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover' }} />
-              ) : (
-                <div style={{ width: 34, height: 34, borderRadius: '50%', background: '#efefec', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.74rem', color: '#666' }}>P</div>
-              )}
-              <button
-                onClick={() => onSelectPlayer(startingPitcher.id)}
-                style={{ background: 'none', border: 'none', padding: 0, color: startingPitcher.is_ai ? '#222' : '#1b4f72', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontSize: '0.92rem' }}
-              >
-                {startingPitcher.name}
-              </button>
-            </div>
-            <div style={{ fontSize: '0.82rem', color: '#555', fontFamily: 'monospace' }}>
-              {calcVelocityKmh(startingPitcher.stat_velocity ?? startingPitcher.stat_pitching)}km/h ｜ {startingPitcher.career_wins}勝
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div>
+      <div style={{ marginBottom: 24 }}>
         <div style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: 8, color: '#333' }}>現在のスタメン打順（1番〜9番）</div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
           <thead>
@@ -164,9 +158,9 @@ export default function TeamProfileView({
               const sRank = getRankInfo(p.stat_speed);
               return (
                 <tr key={p.id} style={{ borderBottom: '1px solid #f0f0ec', whiteSpace: 'nowrap' }}>
-                  <td style={{ padding: '9px 8px', textAlign: 'center', fontWeight: 700 }}>{idx + 1}番</td>
-                  <td style={{ padding: '9px 8px', textAlign: 'center', color: '#555' }}>{p.position}</td>
-                  <td style={{ padding: '9px 8px' }}>
+                  <td style={{ padding: '8px', textAlign: 'center', fontWeight: 700 }}>{idx + 1}番</td>
+                  <td style={{ padding: '8px', textAlign: 'center', color: '#555' }}>{p.position}</td>
+                  <td style={{ padding: '8px' }}>
                     <button
                       onClick={() => onSelectPlayer(p.id)}
                       style={{ background: 'none', border: 'none', padding: 0, color: p.is_ai ? '#222' : '#1b4f72', fontWeight: p.is_ai ? 600 : 700, textDecoration: 'underline', cursor: 'pointer', fontSize: '0.86rem' }}
@@ -174,13 +168,68 @@ export default function TeamProfileView({
                       {p.name}
                     </button>
                   </td>
-                  <td style={{ padding: '9px 8px', textAlign: 'right', fontWeight: 700 }}>
+                  <td style={{ padding: '8px', textAlign: 'right', fontWeight: 700 }}>
                     <span style={{ color: cRank.color }}>{cRank.rank}</span>{' '}
                     <span style={{ color: pRank.color }}>{pRank.rank}</span>{' '}
                     <span style={{ color: sRank.color }}>{sRank.rank}</span>
                   </td>
-                  <td style={{ padding: '9px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#444' }}>
+                  <td style={{ padding: '8px', textAlign: 'right', fontFamily: 'monospace', color: '#444' }}>
                     {avg} / {p.career_home_runs}本
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <div style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: 8, color: '#333' }}>現在の投手陣（先発6・中継ぎ5・抑え1）</div>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
+          <thead>
+            <tr style={{ background: '#efefec', borderBottom: '1px solid #dcdcd8', color: '#555', fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
+              <th style={{ padding: 8, width: 110, textAlign: 'left' }}>役割</th>
+              <th style={{ padding: 8, textAlign: 'left' }}>投手名</th>
+              <th style={{ padding: 8, textAlign: 'right' }}>球速 / 制・ス・変</th>
+              <th style={{ padding: 8, textAlign: 'right' }}>成績(勝/S/H)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {assignedPitchers.map(item => {
+              const p = item.player;
+              if (!p) {
+                return (
+                  <tr key={`${item.role}-${item.slot}`} style={{ borderBottom: '1px solid #f0f0ec', whiteSpace: 'nowrap', color: '#999' }}>
+                    <td style={{ padding: '8px', fontWeight: 600 }}>{item.label}</td>
+                    <td style={{ padding: '8px' }} colSpan={3}>未設定</td>
+                  </tr>
+                );
+              }
+              const vel = calcVelocityKmh(p.stat_velocity ?? p.stat_pitching);
+              const ctrlRank = getRankInfo(p.stat_control ?? 50);
+              const stamRank = getRankInfo(p.stat_stamina);
+              const brkRank = getRankInfo(p.stat_breaking ?? 50);
+              return (
+                <tr key={`${item.role}-${item.slot}`} style={{ borderBottom: '1px solid #f0f0ec', whiteSpace: 'nowrap' }}>
+                  <td style={{ padding: '8px', fontWeight: 700, color: item.role === 'closer' ? '#b45309' : item.role === 'reliever' ? '#2e6f40' : '#1b4f72' }}>
+                    {item.label}
+                  </td>
+                  <td style={{ padding: '8px' }}>
+                    <button
+                      onClick={() => onSelectPlayer(p.id)}
+                      style={{ background: 'none', border: 'none', padding: 0, color: p.is_ai ? '#222' : '#1b4f72', fontWeight: p.is_ai ? 600 : 700, textDecoration: 'underline', cursor: 'pointer', fontSize: '0.86rem' }}
+                    >
+                      {p.name}
+                    </button>
+                  </td>
+                  <td style={{ padding: '8px', textAlign: 'right', fontWeight: 700 }}>
+                    <span style={{ fontFamily: 'monospace', fontWeight: 400, marginRight: 6 }}>{vel}km</span>
+                    <span style={{ color: ctrlRank.color }}>{ctrlRank.rank}</span>{' '}
+                    <span style={{ color: stamRank.color }}>{stamRank.rank}</span>{' '}
+                    <span style={{ color: brkRank.color }}>{brkRank.rank}</span>
+                  </td>
+                  <td style={{ padding: '8px', textAlign: 'right', fontFamily: 'monospace', color: '#444' }}>
+                    {p.career_wins ?? 0}勝 {p.career_saves ?? 0}S {p.career_holds ?? 0}H
                   </td>
                 </tr>
               );
