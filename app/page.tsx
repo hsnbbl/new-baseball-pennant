@@ -7,8 +7,11 @@ import PlayerView from '@/components/PlayerView';
 import ManagerView from '@/components/ManagerView';
 import CommunityView from '@/components/CommunityView';
 import PublicProfileView from '@/components/PublicProfileView';
+import TeamProfileView from '@/components/TeamProfileView';
 
-type TabKey = 'standings' | 'games' | 'leaders' | 'player' | 'manager' | 'tweets' | 'rooms' | 'dm' | 'myProfile' | 'publicPlayer' | 'publicUser' | 'admin';
+
+type TabKey = 'standings' | 'games' | 'leaders' | 'player' | 'manager' | 'tweets' | 'rooms' | 'dm' | 'myProfile' | 'publicPlayer' | 'publicUser' | 'publicTeam' | 'admin';
+
 
 export default function HomePage() {
   const supabase = createSupabaseBrowser();
@@ -16,6 +19,7 @@ export default function HomePage() {
   const [prevTab, setPrevTab] = useState<TabKey>('standings');
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [dmTargetId, setDmTargetId] = useState<string | null>(null);
 
   const [teams, setTeams] = useState<any[]>([]);
@@ -95,7 +99,14 @@ export default function HomePage() {
     setUser(null);
   }
 
-  function openPublicPlayer(playerId: string) {
+  function openPublicPlayer(playerId: string)
+  function openPublicTeam(teamId: string) {
+  if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam') {
+    setPrevTab(activeTab);
+  }
+  setSelectedTeamId(teamId);
+  setActiveTab('publicTeam');
+} {
     if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser') setPrevTab(activeTab);
     setSelectedPlayerId(playerId);
     setActiveTab('publicPlayer');
@@ -234,7 +245,11 @@ export default function HomePage() {
                     return (
                       <tr key={t.id} style={{ borderTop: '1px solid #f0f0ec', whiteSpace: 'nowrap' }}>
                         <td style={{ padding: '11px 10px', textAlign: 'center', fontWeight: i === 0 ? 700 : 400 }}>{i + 1}</td>
-                        <td style={{ padding: '11px 10px', fontWeight: 600 }}>{t.name}</td>
+                        <td style={{ padding: '11px 10px', fontWeight: 600 }}>
+  <button onClick={() => openPublicTeam(t.id)} style={{ background: 'none', border: 'none', padding: 0, color: '#1a252f', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontSize: '0.88rem' }}>
+    {t.name}
+  </button>
+</td>
                         <td style={{ padding: '11px 10px', textAlign: 'center', fontSize: '0.76rem', color: t.manager_user_id ? '#2e6f40' : '#999' }}>
                           {t.manager_user_id ? (
                             <button onClick={() => openPublicUser(t.manager_user_id)} style={{ background: 'none', border: 'none', color: '#2e6f40', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', padding: 0, fontSize: '0.76rem' }}>就任中</button>
@@ -330,6 +345,19 @@ export default function HomePage() {
             />
           )}
           {activeTab === 'admin' && <AdminTickButton onTickComplete={loadData} />}
+          {activeTab === 'publicTeam' && (
+  <TeamProfileView
+    teamId={selectedTeamId}
+    teams={teams}
+    players={players}
+    profiles={profiles}
+    games={games}
+    onSelectPlayer={openPublicPlayer}
+    onSelectUser={openPublicUser}
+    onBack={() => setActiveTab(prevTab)}
+  />
+)}
+
         </main>
       </div>
     </div>
