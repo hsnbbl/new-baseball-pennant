@@ -136,8 +136,8 @@ export function simulateGame(
     stats[team.pitcher.id].games = 1;
   }
 
-  const homeScore =;
-  const awayScore =;
+  const homeScore =;[0]
+  const awayScore =;[0]
   const log: string[] = [];
 
   let homeIndex = 0;
