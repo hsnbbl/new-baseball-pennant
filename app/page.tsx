@@ -8,9 +8,6 @@ import ManagerView from '@/components/ManagerView';
 import CommunityView from '@/components/CommunityView';
 type TabKey = 'standings' | 'games' | 'leaders' | 'player' | 'manager' | 'tweets' | 'rooms' | 'dm' | 'admin';
 
-
-type TabKey = 'standings' | 'games' | 'leaders' | 'player' | 'manager' | 'admin';
-
 export default function HomePage() {
   const supabase = createSupabaseBrowser();
   const [activeTab, setActiveTab] = useState<TabKey>('standings');
