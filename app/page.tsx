@@ -10,11 +10,7 @@ import PublicProfileView from '@/components/PublicProfileView';
 import TeamProfileView from '@/components/TeamProfileView';
 import GameDetailView from '@/components/GameDetailView';
 
-
-
 type TabKey = 'standings' | 'games' | 'leaders' | 'player' | 'manager' | 'tweets' | 'rooms' | 'dm' | 'myProfile' | 'publicPlayer' | 'publicUser' | 'publicTeam' | 'gameDetail' | 'admin';
-
-
 
 export default function HomePage() {
   const supabase = createSupabaseBrowser();
@@ -24,7 +20,6 @@ export default function HomePage() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
-
   const [dmTargetId, setDmTargetId] = useState<string | null>(null);
 
   const [teams, setTeams] = useState<any[]>([]);
@@ -53,7 +48,7 @@ export default function HomePage() {
     const { data: t } = await supabase.from('teams').select('*').order('wins', { ascending: false });
     setTeams(t ?? []);
 
-    const { data: g } = await supabase.from('games').select('*').order('tick_number', { ascending: false }).limit(9);
+    const { data: g } = await supabase.from('games').select('*').order('tick_number', { ascending: false }).limit(100);
     setGames(g ?? []);
 
     const { data: p } = await supabase.from('players').select('*').eq('status', 'active');
@@ -86,9 +81,8 @@ export default function HomePage() {
           generation_count: 0
         });
       }
-      if (data.session) {
-        loadData();
-      } else {
+      if (data.session) loadData();
+      else {
         setAuthMsg('登録が完了しました。ログインしてください。');
         setIsSignUpMode(false);
       }
@@ -104,32 +98,29 @@ export default function HomePage() {
     setUser(null);
   }
 
-    function openPublicPlayer(playerId: string) {
-    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam') setPrevTab(activeTab);
+  function openPublicPlayer(playerId: string) {
+    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam' && activeTab !== 'gameDetail') setPrevTab(activeTab);
     setSelectedPlayerId(playerId);
     setActiveTab('publicPlayer');
   }
 
   function openPublicUser(userId: string) {
-    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam') setPrevTab(activeTab);
+    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam' && activeTab !== 'gameDetail') setPrevTab(activeTab);
     setSelectedUserId(userId);
     setActiveTab('publicUser');
   }
 
   function openPublicTeam(teamId: string) {
-    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam') setPrevTab(activeTab);
+    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam' && activeTab !== 'gameDetail') setPrevTab(activeTab);
     setSelectedTeamId(teamId);
     setActiveTab('publicTeam');
   }
+
   function openGameDetail(gameId: string) {
-  if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam' && activeTab !== 'gameDetail') {
-    setPrevTab(activeTab);
+    if (activeTab !== 'publicPlayer' && activeTab !== 'publicUser' && activeTab !== 'publicTeam' && activeTab !== 'gameDetail') setPrevTab(activeTab);
+    setSelectedGameId(gameId);
+    setActiveTab('gameDetail');
   }
-  setSelectedGameId(gameId);
-  setActiveTab('gameDetail');
-}
-
-
 
   function startDMWith(targetId: string) {
     setDmTargetId(targetId);
@@ -178,6 +169,7 @@ export default function HomePage() {
       </div>
     );
   }
+
   const myPlayer = players.find(p => p.user_id === user.id) ?? null;
   const myProfile = profiles.find(pr => pr.id === user.id) ?? null;
   const teamName = (id: string) => teams.find(t => t.id === id)?.name ?? '不明';
@@ -199,7 +191,6 @@ export default function HomePage() {
     { key: 'myProfile', label: 'マイプロフィール' },
     { key: 'admin', label: '管理メニュー' }
   ];
-
   return (
     <div style={{ minHeight: '100vh', background: '#f7f7f5', color: '#222', fontFamily: 'sans-serif' }}>
       <header style={{ background: '#fff', borderBottom: '1px solid #dcdcd8', padding: '12px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
@@ -259,10 +250,10 @@ export default function HomePage() {
                       <tr key={t.id} style={{ borderTop: '1px solid #f0f0ec', whiteSpace: 'nowrap' }}>
                         <td style={{ padding: '11px 10px', textAlign: 'center', fontWeight: i === 0 ? 700 : 400 }}>{i + 1}</td>
                         <td style={{ padding: '11px 10px', fontWeight: 600 }}>
-  <button onClick={() => openPublicTeam(t.id)} style={{ background: 'none', border: 'none', padding: 0, color: '#1a252f', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontSize: '0.88rem' }}>
-    {t.name}
-  </button>
-</td>
+                          <button onClick={() => openPublicTeam(t.id)} style={{ background: 'none', border: 'none', padding: 0, color: '#1a252f', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', fontSize: '0.88rem' }}>
+                            {t.name}
+                          </button>
+                        </td>
                         <td style={{ padding: '11px 10px', textAlign: 'center', fontSize: '0.76rem', color: t.manager_user_id ? '#2e6f40' : '#999' }}>
                           {t.manager_user_id ? (
                             <button onClick={() => openPublicUser(t.manager_user_id)} style={{ background: 'none', border: 'none', color: '#2e6f40', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer', padding: 0, fontSize: '0.76rem' }}>就任中</button>
@@ -281,44 +272,26 @@ export default function HomePage() {
           )}
           {activeTab === 'games' && (
             <section style={{ background: '#fff', border: '1px solid #dcdcd8', borderRadius: 6, overflow: 'hidden' }}>
-              <div style={{ padding: '10px 16px', background: '#efefec', borderBottom: '1px solid #dcdcd8', fontSize: '0.9rem', fontWeight: 700 }}>最新の試合結果（クリックで全打席経過）</div>
-              <div style={{ padding: '6px 16px' }}>
-                {games.length === 0 ? <p style={{ color: '#999', fontSize: '0.88rem' }}>まだ試合データがありません。</p> : games.map((g, idx) => (
-                  {activeTab === 'games' && (
-  <section style={{ background: '#fff', border: '1px solid #dcdcd8', borderRadius: 6, overflow: 'hidden' }}>
-    <div style={{ padding: '10px 16px', background: '#efefec', borderBottom: '1px solid #dcdcd8', fontSize: '0.9rem', fontWeight: 700 }}>
-      最新の試合結果（クリックでスコアボード・一球速報）
-    </div>
-    <div style={{ padding: '4px 16px' }}>
-      {games.length === 0 ? <p style={{ color: '#999', fontSize: '0.88rem' }}>まだ試合データがありません。</p> : games.map((g, idx) => (
-        <button
-          key={g.id}
-          onClick={() => openGameDetail(g.id)}
-          style={{
-            width: '100%',
-            background: 'none',
-            border: 'none',
-            borderTop: idx > 0 ? '1px solid #f0f0ec' : 'none',
-            padding: '12px 4px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            fontSize: '0.9rem',
-            gap: 6,
-            cursor: 'pointer',
-            color: '#222'
-          }}
-        >
-          <span style={{ color: '#777', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>第{g.tick_number}節</span>
-          <span style={{ flex: 1, textAlign: 'right', fontWeight: 600, textDecoration: 'underline' }}>{teamName(g.home_team_id)}</span>
-          <span style={{ padding: '0 10px', fontFamily: 'monospace', fontWeight: 700, whiteSpace: 'nowrap' }}>{g.home_score} - {g.away_score}</span>
-          <span style={{ flex: 1, textAlign: 'left', fontWeight: 600, textDecoration: 'underline' }}>{teamName(g.away_team_id)}</span>
-        </button>
-      ))}
-    </div>
-  </section>
-)}
-
+              <div style={{ padding: '10px 16px', background: '#efefec', borderBottom: '1px solid #dcdcd8', fontSize: '0.9rem', fontWeight: 700 }}>
+                最新の試合結果（クリックでスコアボード・一球速報）
+              </div>
+              <div style={{ padding: '4px 16px' }}>
+                {games.length === 0 ? <p style={{ color: '#999', fontSize: '0.88rem' }}>まだ試合データがありません。</p> : games.slice(0, 15).map((g, idx) => (
+                  <button
+                    key={g.id}
+                    onClick={() => openGameDetail(g.id)}
+                    style={{
+                      width: '100%', background: 'none', border: 'none',
+                      borderTop: idx > 0 ? '1px solid #f0f0ec' : 'none',
+                      padding: '12px 4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                      fontSize: '0.9rem', gap: 6, cursor: 'pointer', color: '#222'
+                    }}
+                  >
+                    <span style={{ color: '#777', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>第{g.tick_number}節</span>
+                    <span style={{ flex: 1, textAlign: 'right', fontWeight: 600, textDecoration: 'underline' }}>{teamName(g.home_team_id)}</span>
+                    <span style={{ padding: '0 10px', fontFamily: 'monospace', fontWeight: 700, whiteSpace: 'nowrap' }}>{g.home_score} - {g.away_score}</span>
+                    <span style={{ flex: 1, textAlign: 'left', fontWeight: 600, textDecoration: 'underline' }}>{teamName(g.away_team_id)}</span>
+                  </button>
                 ))}
               </div>
             </section>
@@ -352,18 +325,7 @@ export default function HomePage() {
           {activeTab === 'player' && <PlayerView player={myPlayer} teams={teams} onRefresh={loadData} />}
           {activeTab === 'manager' && <ManagerView userId={user.id} teams={teams} players={players} onRefresh={loadData} />}
           {(activeTab === 'tweets' || activeTab === 'rooms' || activeTab === 'dm') && (
-            <CommunityView
-              mode={activeTab}
-              user={user}
-              myPlayer={myPlayer}
-              myProfile={myProfile}
-              teams={teams}
-              players={players}
-              profiles={profiles}
-              initialDmTargetId={dmTargetId}
-              onSelectPlayer={openPublicPlayer}
-              onSelectUser={openPublicUser}
-            />
+            <CommunityView mode={activeTab} user={user} myPlayer={myPlayer} myProfile={myProfile} teams={teams} players={players} profiles={profiles} initialDmTargetId={dmTargetId} onSelectPlayer={openPublicPlayer} onSelectUser={openPublicUser} />
           )}
           {(activeTab === 'myProfile' || activeTab === 'publicPlayer' || activeTab === 'publicUser') && (
             <PublicProfileView
@@ -381,29 +343,13 @@ export default function HomePage() {
               onRefresh={loadData}
             />
           )}
-          {activeTab === 'gameDetail' && (
-  <GameDetailView
-    game={games.find(g => g.id === selectedGameId) ?? null}
-    teams={teams}
-    onSelectTeam={openPublicTeam}
-    onBack={() => setActiveTab(prevTab)}
-  />
-)}
-
-          {activeTab === 'admin' && <AdminTickButton onTickComplete={loadData} />}
           {activeTab === 'publicTeam' && (
-  <TeamProfileView
-    teamId={selectedTeamId}
-    teams={teams}
-    players={players}
-    profiles={profiles}
-    games={games}
-    onSelectPlayer={openPublicPlayer}
-    onSelectUser={openPublicUser}
-    onBack={() => setActiveTab(prevTab)}
-  />
-)}
-
+            <TeamProfileView teamId={selectedTeamId} teams={teams} players={players} profiles={profiles} games={games} onSelectPlayer={openPublicPlayer} onSelectUser={openPublicUser} onBack={() => setActiveTab(prevTab)} />
+          )}
+          {activeTab === 'gameDetail' && (
+            <GameDetailView game={games.find(g => g.id === selectedGameId) ?? null} teams={teams} onSelectTeam={openPublicTeam} onBack={() => setActiveTab(prevTab)} />
+          )}
+          {activeTab === 'admin' && <AdminTickButton onTickComplete={loadData} />}
         </main>
       </div>
     </div>
