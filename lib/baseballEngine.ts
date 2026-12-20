@@ -169,14 +169,15 @@ export function simulateGame(home: GameTeam, away: GameTeam, rng: () => number =
     if (!needRelief || relievers.length === 0) return;
 
     // 試合展開に応じて中継ぎを選択（1・2番手:勝ちパターン / 3番手:便利屋 / 4・5番手:敗戦処理）
-    let preferredSlots: number[] = [];
-    if (diff >= 1 && diff <= 4 && inning >= 7) {
-      preferredSlots =;
-    } else if (diff >= -1 && diff <= 4) {
-      preferredSlots =;
-    } else {
-      preferredSlots =;
-    }
+     let preferredSlots: number[] = [];
+ if (diff >= 1 && diff <= 4 && inning >= 7) {
+   preferredSlots = Array.of(1, 2, 3);
+ } else if (diff >= -1 && diff <= 4) {
+   preferredSlots = Array.of(3, 1, 2);
+ } else {
+   preferredSlots = Array.of(4, 5, 3);
+ }
+
 
     let nextReliever: Pitcher | null = null;
     for (const s of preferredSlots) {
