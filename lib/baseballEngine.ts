@@ -58,15 +58,9 @@ export function effectivePitching(
   const brk = p.stat_breaking ?? p.stat_pitching;
   const mnt = p.stat_mental ?? 50;
 
-  // 球威・球速・変化球の総合力で基本投球力を算出
   const basePower = p.stat_pitching * 0.4 + vel * 0.3 + brk * 0.3;
-
-  // スタミナと精神力でスタミナ切れ限界と疲労耐性を決定
   const limit = 18 + p.stat_stamina * 0.18 + mnt * 0.04;
-  const fatigue = Math.min(
-    1,
-    Math.max(0, (battersFaced - limit) / 10)
-  );
+  const fatigue = Math.min(1, Math.max(0, (battersFaced - limit) / 10));
   const mentalResist = 1 - (mnt / 250);
   return basePower - 30 * fatigue * mentalResist;
 }
@@ -113,25 +107,14 @@ export function rollPA(
   const probs = calcProbs(b, p, battersFaced);
   let r = rng();
 
-  for (const key of [
-    'SO', 'BB', 'HR', '3B', '2B', '1B', 'OUT'
-  ] as PAResult[]) {
+  for (const key of ['SO', 'BB', 'HR', '3B', '2B', '1B', 'OUT'] as PAResult[]) {
     if ((r -= probs[key]) < 0) return key;
   }
   return 'OUT';
 }
 
 function emptyStats(): GamePlayerStats {
-  return {
-    games: 0,
-    AB: 0,
-    H: 0,
-    HR: 0,
-    SO: 0,
-    BB: 0,
-    wins: 0,
-    strikeouts: 0
-  };
+  return { games: 0, AB: 0, H: 0, HR: 0, SO: 0, BB: 0, wins: 0, strikeouts: 0 };
 }
 
 export function simulateGame(
@@ -150,8 +133,8 @@ export function simulateGame(
     stats[team.pitcher.id].games = 1;
   }
 
-  const homeScore =;
-  const awayScore =;
+  let homeScore = 0;
+  let awayScore = 0;
   const log: string[] = [];
 
   let homeIndex = 0;
@@ -164,11 +147,15 @@ export function simulateGame(
     defending: GameTeam,
     inning: number,
     top: boolean,
-    battingIndex: number
+    battingIndex: number,
+    currentHome: number,
+    currentAway: number
   ): { runs: number; nextIndex: number } {
     let outs = 0;
     let runs = 0;
-    let bases = [false, false, false];
+    let first = false;
+    let second = false;
+    let third = false;
     let currentBatterIdx = battingIndex;
 
     while (outs < 3) {
@@ -180,11 +167,8 @@ export function simulateGame(
       const faced = top ? homePitcherFaced : awayPitcherFaced;
       const result = rollPA(batter, pitcher, faced, rng);
 
-      if (top) {
-        homePitcherFaced++;
-      } else {
-        awayPitcherFaced++;
-      }
+      if (top) homePitcherFaced++;
+      else awayPitcherFaced++;
 
       const s = stats[batter.id];
       const ps = stats[pitcher.id];
@@ -201,51 +185,49 @@ export function simulateGame(
         outs++;
       } else if (result === 'BB') {
         s.BB++;
-        if (bases[0] && bases[1] && bases[2]) {
+        if (first && second && third) {
           runScoredThisPlay = 1;
           runs++;
         }
-        bases = [
-          true,
-          bases[0] || bases[1],
-          bases[2] || (bases[0] && bases[1])
-        ];
+        third = third || (first && second);
+        second = second || first;
+        first = true;
       } else {
         s.H++;
         if (result === 'HR') s.HR++;
 
-        const advance =
-          result === '1B' ? 1 :
-          result === '2B' ? 2 :
-          result === '3B' ? 3 : 4;
-
         if (result === 'HR') {
-          runScoredThisPlay = 1 + bases.filter(Boolean).length;
+          runScoredThisPlay = 1 + (first ? 1 : 0) + (second ? 1 : 0) + (third ? 1 : 0);
           runs += runScoredThisPlay;
-          bases = [false, false, false];
+          first = false;
+          second = false;
+          third = false;
+        } else if (result === '3B') {
+          runScoredThisPlay = (first ? 1 : 0) + (second ? 1 : 0) + (third ? 1 : 0);
+          runs += runScoredThisPlay;
+          first = false;
+          second = false;
+          third = true;
+        } else if (result === '2B') {
+          runScoredThisPlay = (second ? 1 : 0) + (third ? 1 : 0);
+          runs += runScoredThisPlay;
+          third = first;
+          second = true;
+          first = false;
         } else {
-          const newBases = [false, false, false];
-          for (let i = 2; i >= 0; i--) {
-            if (bases[i]) {
-              const target = i + advance;
-              if (target >= 3) {
-                runScoredThisPlay++;
-                runs++;
-              } else {
-                newBases[target] = true;
-              }
-            }
-          }
-          newBases[advance - 1] = true;
-          bases = newBases;
+          runScoredThisPlay = third ? 1 : 0;
+          runs += runScoredThisPlay;
+          third = second;
+          second = first;
+          first = true;
         }
       }
 
       log.push(
-        `${inning}${top ? '回表' : '回裏'} [${orderNum}番] ${batter.name}: ${result}${runScoredThisPlay > 0 ? ` (+${runScoredThisPlay}点)` : ''}`
+        `${inning}${top ? '回表' : '回裏'} (${orderNum}番) ${batter.name}: ${result}${runScoredThisPlay > 0 ? ` (+${runScoredThisPlay}点)` : ''}`
       );
 
-      if (!top && inning >= 9 && homeScore[0] + runs > awayScore[0]) {
+      if (!top && inning >= 9 && currentHome + runs > currentAway) {
         break;
       }
     }
@@ -257,38 +239,32 @@ export function simulateGame(
   }
 
   for (let inning = 1; inning <= 12; inning++) {
-    const top = halfInning(away, home, inning, true, awayIndex);
+    const top = halfInning(away, home, inning, true, awayIndex, homeScore, awayScore);
     awayIndex = top.nextIndex;
-    awayScore[0] += top.runs;
+    awayScore += top.runs;
 
-    if (inning >= 9 && homeScore[0] > awayScore[0]) {
-      break;
-    }
+    if (inning >= 9 && homeScore > awayScore) break;
 
-    const bottom = halfInning(home, away, inning, false, homeIndex);
+    const bottom = halfInning(home, away, inning, false, homeIndex, homeScore, awayScore);
     homeIndex = bottom.nextIndex;
-    homeScore[0] += bottom.runs;
+    homeScore += bottom.runs;
 
-    if (inning >= 9 && homeScore[0] !== awayScore[0]) {
-      break;
-    }
+    if (inning >= 9 && homeScore !== awayScore) break;
   }
 
-  const isDraw = homeScore[0] === awayScore[0];
-  const winner = isDraw ? null : homeScore[0] > awayScore[0] ? home : away;
+  const isDraw = homeScore === awayScore;
+  const winner = isDraw ? null : homeScore > awayScore ? home : away;
   const loser = isDraw ? null : winner?.id === home.id ? away : home;
 
   if (winner) {
     stats[winner.pitcher.id].wins++;
   }
 
-  log.push(
-    `試合終了 ${home.name} ${homeScore[0]} - ${awayScore[0]} ${away.name}`
-  );
+  log.push(`試合終了 ${home.name} ${homeScore} - ${awayScore} ${away.name}`);
 
   return {
-    home_score: homeScore[0],
-    away_score: awayScore[0],
+    home_score: homeScore,
+    away_score: awayScore,
     summary_log: log,
     player_stats: stats,
     winner_team_id: winner?.id ?? null,
